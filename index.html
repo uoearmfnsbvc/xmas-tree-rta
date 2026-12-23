@@ -15,7 +15,7 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{background:#14213d;color:#fdf8ec;font-family:"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;touch-action:none}
-#app{height:100vh;height:100dvh;max-width:480px;margin:auto;display:grid;grid-template-rows:15% 57% 28%;grid-template-columns:100%}
+#app{height:100vh;height:100dvh;max-width:480px;margin:auto;display:grid;grid-template-rows:auto minmax(0,1fr) max(184px,28%);grid-template-columns:100%}
 header{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:env(safe-area-inset-top) 10px 0;min-height:0}
 .row{display:flex;gap:8px;align-items:center}
 #bar{height:10px;background:#0006;border-radius:5px;overflow:hidden}
@@ -37,7 +37,7 @@ footer{min-height:0;display:flex;flex-direction:column;gap:5px;padding:4px 8px c
 #pal button{position:relative}
 #pal button.target::after{content:"対象";position:absolute;top:0;right:0;font-size:10px;font-weight:bold;background:#ffe08a;color:#14213d;border-radius:4px;padding:0 3px}
 #pal canvas{height:100%;max-height:48px;aspect-ratio:1}
-footer .row button{flex:1;font-size:13px}
+footer .row button{flex:1;font-size:14px;min-height:42px}
 footer .row .go{flex:2;font-size:15px}
 .modal{position:fixed;inset:0;background:#0b1428e8;display:none;overflow-y:auto;touch-action:pan-y;padding:16px;text-align:center;z-index:5}
 .modal.show{display:flex}
@@ -77,6 +77,7 @@ small{opacity:.9;font-size:13px}
   <p>お題どおりに、左右バランスよく、重ねず速く。</p>
   <div class="how">👆 飾りを選んで、ツリーをタップ<br>✋ ドラッグでも置ける<br>🗑 2回タップ(右クリック)で削除<br>⭐ 星と雪の結晶は、てっぺんへ</div>
   <button class="go" id="startBtn">スタート</button>
+  <small id="visits"></small>
 </div></div>
 
 <div class="modal" id="intro"><div class="box">
@@ -455,6 +456,18 @@ $('startBtn').onclick = $('retry').onclick = start;
 $('rankBtn').onclick = $('rankBtn2').onclick = showRanking;
 $('close').onclick = () => $('ranking').classList.remove('show');
 requestAnimationFrame(loop);
+
+/* ===== アクセスカウンター (1台につき1日1回だけ加算) ===== */
+(async () => {
+  const today = new Date().toDateString();
+  let seen = false; try { seen = localStorage.getItem('treeVisit') === today; } catch {}
+  try{
+    const j = await (await fetch(`${GAS_URL}?action=${seen ? 'count' : 'visit'}`)).json();
+    if(j.count === undefined) return; // GASが古いままなら何も表示しない
+    $('visits').textContent = `👀 これまでの訪問：${j.count}`;
+    localStorage.setItem('treeVisit', today);
+  }catch{}
+})();
 </script>
 </body>
 </html>
