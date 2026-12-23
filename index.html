@@ -122,7 +122,7 @@ const THEMES = [
 
 /* ===== 状態 ===== */
 let items = [], state = 'title', theme = null, t0 = 0, rem = LIMIT;
-let pick = -1, sel = null, drag = null, lastTap = null, res = null;
+let pick = -1, sel = null, drag = null, lastTap = null, res = null, blast = null;
 
 /* ===== 飾りの描画 (中心0,0 / 半径約16) ===== */
 function path(g, pts, fill){
@@ -212,8 +212,15 @@ function loop(time){
     dot(ctx, s.x*cw + Math.sin(time/900+i)*8, y*ch, s.r, '#fff9');
   });
   ctx.translate(ox,oy); ctx.scale(k,k);
+  // 裏オプション: 爆発
+  const f = blast ? (performance.now()-blast.at)/16 : 0;
+  if(blast && f < 50) ctx.translate((Math.random()-.5)*14, (Math.random()-.5)*14);
   drawTree(ctx, time, state === 'done');
-  items.forEach(o => {
+  if(blast){
+    if(f < 45){ ctx.globalAlpha = 1-f/45; dot(ctx,180,220,20+f*9,'#ff9f1c'); dot(ctx,180,220,10+f*5,'#fff3b0'); ctx.globalAlpha = 1; }
+    blast.parts.forEach(q => orn(ctx, q.t, q.x+q.vx*f, q.y+q.vy*f+.08*f*f, 1.2));
+  }
+  (blast ? [] : items).forEach(o => {
     if(o === sel) dot(ctx,o.x,o.y,21,'#fff5');
     orn(ctx,o.t,o.x,o.y);
   });
@@ -288,7 +295,7 @@ $('done').onclick = () => { if(state === 'play'){ rem = Math.max(0, LIMIT-(perfo
 
 /* ===== 進行・採点 ===== */
 function start(){
-  items = []; res = null; drag = lastTap = null; choose(-1);
+  items = []; res = null; drag = lastTap = null; choose(-1); blast = null;
   theme = THEMES[Math.random()*THEMES.length|0];
   $('theme').innerHTML = `<b>${theme.name}</b>${theme.desc}`;
   document.querySelectorAll('.modal').forEach(m => m.classList.remove('show'));
@@ -322,7 +329,9 @@ function evaluate(){
     [out >= 3, '重力の反逆者']
   ].find(r => r[0]);
   const title = rare ? rare[1] : {SS:'音速のサンタ公認職人', S:'光と影のデコレーター', A:'センスありすぎサンタ', B:'見習いエルフ', C:'ツリーの破壊神'}[rank];
-  return {total, rank, title, themeOk, themeName:theme.name, finishPt, bal, clean, left, pos:null, sent:false};
+  // 裏条件: ジンジャーマンだけを20個以上、てっぺんにも1個
+  const boom = items.length >= 20 && items.every(o => o.t === 9) && items.some(isTop);
+  return {boom, total, rank, title: boom ? '聖夜の大爆発' : title, themeOk, themeName:theme.name, finishPt, bal, clean, left, pos:null, sent:false};
 }
 function finish(){
   state = 'done'; drag = null; sel = null; showTime();
@@ -332,8 +341,12 @@ function finish(){
   $('detail').textContent = `お題${res.themeOk?'達成 40':'未達 0'} / バランス ${res.bal.toFixed(1)} / 美しさ ${res.clean.toFixed(1)} / タイム ${res.finishPt>=70 ? '+'+res.left.toFixed(1) : 'なし(仕上がり70点未満)'}`;
   $('msg').textContent = ''; $('send').disabled = false;
   makeImage();
+  if(res.boom){
+    blast = {at:performance.now(), parts:items.map(o => ({...o, vx:(o.x-180)/14+(Math.random()-.5)*8, vy:-3-Math.random()*7}))};
+    navigator.vibrate?.([100,50,400]);
+  }
   const mine = res;
-  setTimeout(() => { if(res === mine && state === 'done') $('result').classList.add('show'); }, 700);
+  setTimeout(() => { if(res === mine && state === 'done') $('result').classList.add('show'); }, res.boom ? 2200 : 700);
 }
 
 /* ===== シェア画像 (1080x1350) ===== */
@@ -348,6 +361,7 @@ function makeImage(){
   text('30秒ツリー飾りRTA', 80, 52);
   text(`お題：${res.themeName} ${res.themeOk?'達成':'未達'}`, 145, 40);
   g.save(); g.translate(180,165); g.scale(2,2); drawTree(g,0,true); items.forEach(o => orn(g,o.t,o.x,o.y)); g.restore();
+  if(res.boom) text('💥💥💥', 620, 160);
   text(`${res.rank}ランク  ${res.total.toFixed(1)} pt`, 1145, 100, '#f2c14e');
   text(`『${res.title}』`, 1230, 54);
   text(res.pos ? `全国 ${res.pos}位` : '#ツリー飾りRTA', 1310, 40);
