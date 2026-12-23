@@ -34,6 +34,8 @@ footer{min-height:0;display:flex;flex-direction:column;gap:5px;padding:4px 8px c
 #pal{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:5px}
 #pal button{padding:2px;min-height:0;display:flex;align-items:center;justify-content:center;border:2px solid transparent}
 #pal button.on{border-color:#f2c14e;background:#3b5b91}
+#pal button{position:relative}
+#pal button.target::after{content:"対象";position:absolute;top:0;right:0;font-size:10px;font-weight:bold;background:#ffe08a;color:#14213d;border-radius:4px;padding:0 3px}
 #pal canvas{height:100%;max-height:48px;aspect-ratio:1}
 footer .row button{flex:1;font-size:13px}
 footer .row .go{flex:2;font-size:15px}
@@ -77,6 +79,14 @@ small{opacity:.9;font-size:13px}
   <button class="go" id="startBtn">スタート</button>
 </div></div>
 
+<div class="modal" id="intro"><div class="box">
+  <b>今回のお題</b>
+  <h1 id="iname" style="color:#ffe08a;font-size:30px"></h1>
+  <div class="how" id="idesc" style="text-align:center;font-size:20px"></div>
+  <div id="iicons" style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px"></div>
+  <div id="count" style="font-size:72px;font-weight:bold;color:#f2c14e"></div>
+</div></div>
+
 <div class="modal" id="result"><div class="box">
   <div id="score"></div>
   <b id="title"></b>
@@ -108,15 +118,15 @@ const NAMES = ['ゴールドスター','雪の結晶','レッドボール','ゴ�
 const sum = (c, ids) => ids.reduce((a,i) => a + c[i], 0);
 const hasTop = (list, t) => list.some(o => o.t === t && isTop(o));
 const THEMES = [
- {name:'王道クラシック', desc:'てっぺんに星＋赤・金を10個以上', min:10,
+ {name:'王道クラシック', desc:'星をてっぺんに＋「対象」を10個以上', min:10, show:[0,2,3,5,6,7,8],
   ok:s => hasTop(s.list,0) && sum(s.c,[0,2,3,5,6,7,8]) >= 10},
- {name:'雪降るホワイトXmas', desc:'てっぺんに雪の結晶＋青・白・銀を10個以上', min:10,
+ {name:'雪降るホワイトXmas', desc:'雪の結晶をてっぺんに＋「対象」を10個以上', min:10, show:[1,4,6],
   ok:s => hasTop(s.list,1) && sum(s.c,[1,4,6]) >= 10},
- {name:'サンタの大好物', desc:'靴下とキャンディ各3個以上＋全体12個以上', min:12,
+ {name:'サンタの大好物', desc:'靴下と杖アメを3個ずつ＋全部で12個以上', min:12, show:[5,6],
   ok:s => s.c[5] >= 3 && s.c[6] >= 3 && s.n >= 12},
- {name:'にぎやかパーティー', desc:'全10種を使って合計13個以上', min:13,
+ {name:'にぎやかパーティー', desc:'10種類ぜんぶ使って13個以上', min:13, show:[],
   ok:s => s.c.every(v => v > 0) && s.n >= 13},
- {name:'シンメトリー職人', desc:'左右を同じ数に＋合計14個以上', min:14,
+ {name:'シンメトリー職人', desc:'左右を同じ数にして14個以上', min:14, show:[],
   ok:s => s.L === s.R && s.L > 0 && s.n >= 14}
 ];
 
@@ -302,7 +312,21 @@ function start(){
   theme = THEMES[Math.random()*THEMES.length|0];
   $('theme').innerHTML = `<b>${theme.name}</b>${theme.desc}`;
   document.querySelectorAll('.modal').forEach(m => m.classList.remove('show'));
-  state = 'play'; rem = LIMIT; t0 = performance.now();
+  // 3秒間お題を見せてから開始
+  state = 'ready'; rem = LIMIT; showTime();
+  $('iname').textContent = theme.name; $('idesc').textContent = theme.desc;
+  $('intro').classList.add('show');
+  $('iicons').replaceChildren(...theme.show.map(t => {
+    const c = document.createElement('canvas'); c.width = c.height = 80; c.style.width = '44px';
+    orn(c.getContext('2d'), t, 40, 40, 2); return c;
+  }));
+  [...$('pal').children].forEach((b,i) => b.classList.toggle('target', theme.show.includes(i)));
+  let n = 3; $('count').textContent = n;
+  const tick = setInterval(() => {
+    if(--n){ $('count').textContent = n; return; }
+    clearInterval(tick); $('intro').classList.remove('show');
+    state = 'play'; t0 = performance.now();
+  }, 1000);
 }
 function evaluate(){
   const s = {list:items, n:items.length, c:Array(10).fill(0), L:0, R:0};
