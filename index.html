@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>30秒ツリー飾りRTA</title>
-<!-- ▼ OGP: uoearmfnsbvc と uoearmfnsbvc を自分のものに置き換える -->
+<!-- ▼ OGP: リポジトリ名を変えた場合は og:url と og:image も直す -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="30秒ツリー飾りRTA">
 <meta property="og:description" content="30秒でクリスマスツリーを飾れ。お題・バランス・速さで採点！">
@@ -15,14 +15,16 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{background:#14213d;color:#fdf8ec;font-family:"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;touch-action:none}
-#app{height:100vh;height:100dvh;max-width:480px;margin:auto;display:grid;grid-template-rows:12% 60% 28%;grid-template-columns:100%}
+#app{height:100vh;height:100dvh;max-width:480px;margin:auto;display:grid;grid-template-rows:15% 57% 28%;grid-template-columns:100%}
 header{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:env(safe-area-inset-top) 10px 0;min-height:0}
 .row{display:flex;gap:8px;align-items:center}
 #bar{height:10px;background:#0006;border-radius:5px;overflow:hidden}
 #fill{height:100%;width:100%;background:#f2c14e}
 #time{font-size:22px;font-weight:bold;width:3.2em;font-variant-numeric:tabular-nums}
-#theme{flex:1;font-size:11px;line-height:1.3;border-left:3px solid #c8323c;padding-left:6px}
-#theme b{display:block;font-size:13px}
+#theme{font-size:min(4.1vw,18px);font-weight:bold;line-height:1.4;background:#b3202b;color:#fff;border-radius:8px;padding:3px 0;text-align:center}
+#theme b{display:block;font-size:17px;color:#ffe08a}
+#rankBtn{padding:4px 10px;font-size:13px}
+#bar{flex:1}
 button{font:inherit;color:inherit;background:#27406b;border:0;border-radius:10px;padding:8px 10px;cursor:pointer}
 button:disabled{opacity:.5}
 .go{background:#c8323c;font-weight:bold}
@@ -42,7 +44,9 @@ footer .row .go{flex:2;font-size:15px}
 #preview{height:30dvh;object-fit:contain;-webkit-touch-callout:default}
 input{font:inherit;font-size:16px;flex:1;min-width:0;border-radius:8px;border:0;padding:8px;-webkit-user-select:text;user-select:text}
 ol{text-align:left;padding-left:2em;font-size:14px;line-height:1.8}
-small{opacity:.8;font-size:11px}
+small{opacity:.9;font-size:13px}
+.how{background:#fdf8ec;color:#14213d;border-radius:12px;padding:12px;font-size:16px;font-weight:bold;line-height:2;text-align:left}
+.note{background:#f2c14e;color:#14213d;border-radius:8px;padding:6px;font-size:14px;font-weight:bold}
 </style>
 </head>
 <body>
@@ -50,10 +54,10 @@ small{opacity:.8;font-size:11px}
 <header>
   <div class="row">
     <span id="time">30.0</span>
-    <div id="theme"><b>お題はスタート後に発表</b></div>
+    <div id="bar"><div id="fill"></div></div>
     <button id="rankBtn">順位表</button>
   </div>
-  <div id="bar"><div id="fill"></div></div>
+  <div id="theme"><b>お題はスタート後に発表</b></div>
 </header>
 <main><canvas id="cv"></canvas></main>
 <footer>
@@ -69,7 +73,7 @@ small{opacity:.8;font-size:11px}
 <div class="modal show" id="start"><div class="box">
   <h1>30秒ツリー飾りRTA</h1>
   <p>お題どおりに、左右バランスよく、重ねず速く。</p>
-  <small>選んでタップ、またはドラッグで配置。<br>飾りのダブルタップ(右クリック)で削除。<br>てっぺん枠に吸着するのは星と雪の結晶。</small>
+  <div class="how">👆 飾りを選んで、ツリーをタップ<br>✋ ドラッグでも置ける<br>🗑 2回タップ(右クリック)で削除<br>⭐ 星と雪の結晶は、てっぺんへ</div>
   <button class="go" id="startBtn">スタート</button>
 </div></div>
 
@@ -79,8 +83,7 @@ small{opacity:.8;font-size:11px}
   <small id="detail"></small>
   <img id="preview" alt="結果画像(長押しでも保存できます)">
   <div class="row"><button id="save" style="flex:1">① 画像を保存</button><button id="post" class="go" style="flex:1">② Xに投稿</button></div>
-  <small>保存した画像を、投稿画面で添付してください</small>
-
+  <div class="note">📎 保存した画像を、投稿画面で添付してね</div>
   <div class="row"><input id="name" maxlength="10" placeholder="ニックネーム(1〜10文字)"><button id="send">スコア送信</button></div>
   <small id="msg"></small>
   <div class="row"><button id="rankBtn2" style="flex:1">順位表</button><button id="retry" class="go" style="flex:2">もう一回</button></div>
@@ -105,16 +108,16 @@ const NAMES = ['ゴールドスター','雪の結晶','レッドボール','ゴ�
 const sum = (c, ids) => ids.reduce((a,i) => a + c[i], 0);
 const hasTop = (list, t) => list.some(o => o.t === t && isTop(o));
 const THEMES = [
- {name:'王道クラシック', desc:'てっぺんに星＋赤・金を6個以上', min:6,
-  ok:s => hasTop(s.list,0) && sum(s.c,[0,2,3,5,6,7,8]) >= 6},
- {name:'雪降るホワイトXmas', desc:'てっぺんに雪の結晶＋青・白・銀を6個以上', min:6,
-  ok:s => hasTop(s.list,1) && sum(s.c,[1,4,6]) >= 6},
- {name:'サンタの大好物', desc:'靴下とキャンディ各2個以上＋全体8個以上', min:8,
-  ok:s => s.c[5] >= 2 && s.c[6] >= 2 && s.n >= 8},
- {name:'にぎやかパーティー', desc:'全10種を最低1個ずつ', min:10,
-  ok:s => s.c.every(v => v > 0)},
- {name:'シンメトリー職人', desc:'左右を同じ数に＋合計8個以上', min:8,
-  ok:s => s.L === s.R && s.L > 0 && s.n >= 8}
+ {name:'王道クラシック', desc:'てっぺんに星＋赤・金を10個以上', min:10,
+  ok:s => hasTop(s.list,0) && sum(s.c,[0,2,3,5,6,7,8]) >= 10},
+ {name:'雪降るホワイトXmas', desc:'てっぺんに雪の結晶＋青・白・銀を10個以上', min:10,
+  ok:s => hasTop(s.list,1) && sum(s.c,[1,4,6]) >= 10},
+ {name:'サンタの大好物', desc:'靴下とキャンディ各3個以上＋全体12個以上', min:12,
+  ok:s => s.c[5] >= 3 && s.c[6] >= 3 && s.n >= 12},
+ {name:'にぎやかパーティー', desc:'全10種を使って合計13個以上', min:13,
+  ok:s => s.c.every(v => v > 0) && s.n >= 13},
+ {name:'シンメトリー職人', desc:'左右を同じ数に＋合計14個以上', min:14,
+  ok:s => s.L === s.R && s.L > 0 && s.n >= 14}
 ];
 
 /* ===== 状態 ===== */
@@ -261,10 +264,11 @@ addEventListener('pointermove', e => {
   if(!drag.item && p.inside) drag.item = add(drag.t,p);
   if(drag.item){ drag.item.x = clamp(p.x,W); drag.item.y = clamp(p.y,H); }
 });
-addEventListener('pointerup', () => {
+addEventListener('pointerup', e => {
   if(!drag) return;
   const {item, moved, fresh, t} = drag; drag = null;
   if(!item || state !== 'play') return;
+  if(t !== undefined && e.clientY > cv.getBoundingClientRect().bottom){ remove(item); return; }
   if(moved){ snap(item); lastTap = null; return; }
   if(fresh || t !== undefined) { lastTap = null; return; }
   const now = performance.now();
@@ -299,19 +303,19 @@ function evaluate(){
     const inTree = isTop(o) || TIERS.some(([a,b,h]) =>
       o.y >= a-8 && o.y <= b+8 && Math.abs(o.x-180) <= h*(o.y-a)/(b-a)+10);
     if(!inTree) out++;
-    for(let j=0;j<i;j++) if(Math.hypot(o.x-items[j].x, o.y-items[j].y) < 24) overlap++;
+    for(let j=0;j<i;j++) if(Math.hypot(o.x-items[j].x, o.y-items[j].y) < 28) overlap++;
   });
-  const vol = Math.min(1, s.n/6); // 6個未満はバランス・美しさを割引
-  const bal = s.n ? 30*vol*Math.max(0, 1 - Math.abs(s.L-s.R)/s.n - Math.abs(off/s.n)/80) : 0;
-  const clean = s.n ? vol*Math.max(0, 30 - out*6 - overlap*4) : 0;
+  const vol = Math.min(1, s.n/theme.min); // お題の必要数未満はバランス・美しさを割引
+  const bal = s.n ? 30*vol*Math.max(0, 1 - 3*Math.abs(s.L-s.R)/s.n - Math.abs(off/s.n)/40) : 0;
+  const clean = s.n ? vol*Math.max(0, 30 - out*8 - overlap*6) : 0;
   const themeOk = theme.ok(s);
   const finishPt = Math.round(((themeOk?40:0) + bal + clean)*10)/10;
   const left = Math.floor(rem*10)/10;
-  const total = Math.min(130, Math.round((finishPt + (finishPt >= 60 ? left : 0))*10)/10);
+  const total = Math.min(130, Math.round((finishPt + (finishPt >= 70 ? left : 0))*10)/10);
   const rank = total >= 115 ? 'SS' : total >= 105 ? 'S' : total >= 90 ? 'A' : total >= 70 ? 'B' : 'C';
   const rare = [
     [(total >= 114.5 && total < 115) || (total >= 104.5 && total < 105), 'あと0.1秒...'],
-    [finishPt >= 60 && left >= 20, '電光石火'],
+    [finishPt >= 70 && left >= 20, '電光石火'],
     [bal >= 29.5, '精密機械'],
     [themeOk && s.n === theme.min, 'ミニマリスト'],
     [s.n >= 15, '全部乗せの暴力'],
@@ -325,7 +329,7 @@ function finish(){
   res = evaluate();
   $('score').textContent = `${res.rank}  ${res.total.toFixed(1)}pt`;
   $('title').textContent = `『${res.title}』`;
-  $('detail').textContent = `お題${res.themeOk?'達成 40':'未達 0'} / バランス ${res.bal.toFixed(1)} / 美しさ ${res.clean.toFixed(1)} / タイム ${res.finishPt>=60 ? '+'+res.left.toFixed(1) : 'なし(仕上がり60点未満)'}`;
+  $('detail').textContent = `お題${res.themeOk?'達成 40':'未達 0'} / バランス ${res.bal.toFixed(1)} / 美しさ ${res.clean.toFixed(1)} / タイム ${res.finishPt>=70 ? '+'+res.left.toFixed(1) : 'なし(仕上がり70点未満)'}`;
   $('msg').textContent = ''; $('send').disabled = false;
   makeImage();
   const mine = res;
