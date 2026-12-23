@@ -57,6 +57,7 @@ small{opacity:.9;font-size:13px}
   <div class="row">
     <span id="time">30.0</span>
     <div id="bar"><div id="fill"></div></div>
+    <button id="mute" aria-label="音の切り替え">🔊</button>
     <button id="rankBtn">順位表</button>
   </div>
   <div id="theme"><b>お題はスタート後に発表</b></div>
@@ -77,6 +78,7 @@ small{opacity:.9;font-size:13px}
   <p>お題どおりに、左右バランスよく、重ねず速く。</p>
   <div class="how">👆 飾りを選んで、ツリーをタップ<br>✋ ドラッグでも置ける<br>🗑 2回タップ(右クリック)で削除<br>⭐ 星と雪の結晶は、てっぺんへ</div>
   <button class="go" id="startBtn">スタート</button>
+  <button id="mute2" aria-label="音の切り替え">🔊</button>
   <small id="visits"></small>
 </div></div>
 
@@ -214,7 +216,10 @@ new ResizeObserver(resize).observe(cv);
 function loop(time){
   if(state === 'play'){
     rem = Math.max(0, LIMIT - (performance.now()-t0)/1000);
-    showTime(); if(rem <= 0) finish();
+    showTime();
+    const sec = Math.ceil(rem);
+    if(sec > 0 && sec <= 5 && sec !== lastSec){ lastSec = sec; tone(990,.08,'square',0,.1); }
+    if(rem <= 0) finish();
   }
   const d = window.devicePixelRatio || 1;
   ctx.setTransform(d,0,0,d,0,0); ctx.clearRect(0,0,cw,ch);
@@ -257,9 +262,11 @@ function snap(o){ if(o.t < 2 && Math.hypot(o.x-TOP.x, o.y-TOP.y) < 34) Object.as
 function hit(p){ return [...items].reverse().find(o => Math.hypot(o.x-p.x, o.y-p.y) < 18); }
 function add(t,p){
   if(items.length >= 40) return null;
-  const o = {t, x:clamp(p.x,W), y:clamp(p.y,H)}; snap(o); items.push(o); return o;
+  const o = {t, x:clamp(p.x,W), y:clamp(p.y,H)}; snap(o); items.push(o);
+  const hz = 440*2**(Math.min(items.length,24)/12); tone(hz,.12,'triangle',0,.3,hz*1.5);
+  return o;
 }
-function remove(o){ items = items.filter(i => i !== o); if(sel === o) sel = null; }
+function remove(o){ tone(300,.12,'square',0,.08,120); items = items.filter(i => i !== o); if(sel === o) sel = null; }
 function choose(t){ pick = t; sel = null; [...$('pal').children].forEach((b,i) => b.classList.toggle('on', i === t)); }
 
 NAMES.forEach((n,t) => {
@@ -307,6 +314,40 @@ $('del').onclick = () => { if(state === 'play' && items.length) remove(sel || it
 $('reset').onclick = () => { if(state === 'play'){ items = []; sel = null; } };
 $('done').onclick = () => { if(state === 'play'){ rem = Math.max(0, LIMIT-(performance.now()-t0)/1000); finish(); } };
 
+/* ===== 効果音 (Web Audioで合成。音声ファイル不要) ===== */
+let actx = null, mute = false, lastSec = 0;
+try { mute = localStorage.getItem('treeMute') === '1'; } catch {}
+function audio(){
+  if(mute) return null;
+  const C = window.AudioContext || window.webkitAudioContext; if(!C) return null;
+  actx = actx || new C();
+  if(actx.state !== 'running') actx.resume();
+  return actx;
+}
+function tone(freq, dur, type='sine', delay=0, vol=.2, to=freq){
+  const a = audio(); if(!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + delay;
+  o.type = type; o.frequency.setValueAtTime(freq,t); o.frequency.exponentialRampToValueAtTime(to,t+dur);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+dur);
+}
+function boomSound(){
+  const a = audio(); if(!a) return;
+  const len = a.sampleRate*1.3, buf = a.createBuffer(1,len,a.sampleRate), d = buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i] = (Math.random()*2-1)*(1-i/len)**2;
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime;
+  src.buffer = buf; f.type = 'lowpass'; f.frequency.setValueAtTime(3000,t); f.frequency.exponentialRampToValueAtTime(100,t+1.2);
+  g.gain.value = .8; src.connect(f); f.connect(g); g.connect(a.destination); src.start();
+  tone(150,.9,'sine',0,.6,30);
+}
+const fanfare = notes => notes.forEach((n,i) => tone(n, i === notes.length-1 ? .5 : .15, 'triangle', i*.1, .25));
+function showMute(){ $('mute').textContent = $('mute2').textContent = mute ? '🔇' : '🔊'; }
+$('mute').onclick = $('mute2').onclick = () => {
+  mute = !mute; showMute(); tone(880,.1);
+  try { localStorage.setItem('treeMute', mute ? '1' : '0'); } catch {}
+};
+showMute();
+
 /* ===== 進行・採点 ===== */
 function start(){
   items = []; res = null; drag = lastTap = null; choose(-1); blast = null;
@@ -322,9 +363,10 @@ function start(){
     orn(c.getContext('2d'), t, 40, 40, 2); return c;
   }));
   [...$('pal').children].forEach((b,i) => b.classList.toggle('target', theme.show.includes(i)));
-  let n = 3; $('count').textContent = n;
+  let n = 3; $('count').textContent = n; lastSec = 0; tone(660,.15);
   const tick = setInterval(() => {
-    if(--n){ $('count').textContent = n; return; }
+    if(--n){ $('count').textContent = n; tone(660,.15); return; }
+    tone(1320,.35,'triangle',0,.3);
     clearInterval(tick); $('intro').classList.remove('show');
     state = 'play'; t0 = performance.now();
   }, 1000);
@@ -375,6 +417,8 @@ function finish(){
   $('detail').textContent = `お題${res.themeOk?'達成 40':'未達 0'} / バランス ${res.bal.toFixed(1)} / 美しさ ${res.clean.toFixed(1)} / タイム ${res.finishPt>=70 ? '+'+res.left.toFixed(1) : 'なし(仕上がり70点未満)'}`;
   $('msg').textContent = ''; $('send').disabled = false;
   makeImage();
+  if(res.boom) boomSound();
+  else fanfare({SS:[523,659,784,1047,1319,1568], S:[523,659,784,1047,1319], A:[523,659,784,1047], B:[523,659,784], C:[392,330,262]}[res.rank]);
   if(res.boom){
     blast = {color:res.boom[2], at:performance.now(), parts:items.map(o => ({...o, vx:(o.x-180)/14+(Math.random()-.5)*8, vy:-3-Math.random()*7}))};
     navigator.vibrate?.([100,50,400]);
