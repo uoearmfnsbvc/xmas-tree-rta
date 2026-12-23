@@ -212,12 +212,15 @@ function loop(time){
     dot(ctx, s.x*cw + Math.sin(time/900+i)*8, y*ch, s.r, '#fff9');
   });
   ctx.translate(ox,oy); ctx.scale(k,k);
+  if(state !== 'title'){
+    ctx.fillStyle = '#ffe08a'; ctx.font = 'bold 22px sans-serif'; ctx.fillText(`${items.length}個`, 12, 28);
+  }
   // 裏オプション: 爆発
   const f = blast ? (performance.now()-blast.at)/16 : 0;
   if(blast && f < 50) ctx.translate((Math.random()-.5)*14, (Math.random()-.5)*14);
   drawTree(ctx, time, state === 'done');
   if(blast){
-    if(f < 45){ ctx.globalAlpha = 1-f/45; dot(ctx,180,220,20+f*9,'#ff9f1c'); dot(ctx,180,220,10+f*5,'#fff3b0'); ctx.globalAlpha = 1; }
+    if(f < 45){ ctx.globalAlpha = 1-f/45; dot(ctx,180,220,20+f*9,blast.color); dot(ctx,180,220,10+f*5,'#fff3b0'); ctx.globalAlpha = 1; }
     blast.parts.forEach(q => orn(ctx, q.t, q.x+q.vx*f, q.y+q.vy*f+.08*f*f, 1.2));
   }
   (blast ? [] : items).forEach(o => {
@@ -329,9 +332,15 @@ function evaluate(){
     [out >= 3, '重力の反逆者']
   ].find(r => r[0]);
   const title = rare ? rare[1] : {SS:'音速のサンタ公認職人', S:'光と影のデコレーター', A:'センスありすぎサンタ', B:'見習いエルフ', C:'ツリーの破壊神'}[rank];
-  // 裏条件: ジンジャーマンだけを20個以上、てっぺんにも1個
-  const boom = items.length >= 20 && items.every(o => o.t === 9) && items.some(isTop);
-  return {boom, total, rank, title: boom ? '聖夜の大爆発' : title, themeOk, themeName:theme.name, finishPt, bal, clean, left, pos:null, sent:false};
+  // 裏条件 [成立したか, 称号, 爆発の色]
+  const only = t => items.every(o => o.t === t);
+  const boom = [
+    [items.length >= 20 && only(9) && items.some(isTop), '聖夜の大爆発', '#ff9f1c'],
+    [items.length >= 15 && only(1), 'ホワイトアウト大爆発', '#bfe6ff'],
+    [items.length >= 15 && only(0), '超新星爆発', '#ffd23f'],
+    [themeOk && rem > 0 && rem <= 1, 'ギリギリ大爆発', '#ff4d57']
+  ].find(x => x[0]);
+  return {boom, total, rank, title: boom ? boom[1] : title, themeOk, themeName:theme.name, finishPt, bal, clean, left, pos:null, sent:false};
 }
 function finish(){
   state = 'done'; drag = null; sel = null; showTime();
@@ -342,7 +351,7 @@ function finish(){
   $('msg').textContent = ''; $('send').disabled = false;
   makeImage();
   if(res.boom){
-    blast = {at:performance.now(), parts:items.map(o => ({...o, vx:(o.x-180)/14+(Math.random()-.5)*8, vy:-3-Math.random()*7}))};
+    blast = {color:res.boom[2], at:performance.now(), parts:items.map(o => ({...o, vx:(o.x-180)/14+(Math.random()-.5)*8, vy:-3-Math.random()*7}))};
     navigator.vibrate?.([100,50,400]);
   }
   const mine = res;
